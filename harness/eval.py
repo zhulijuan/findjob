@@ -16,6 +16,7 @@ MRR_K = 10
 CONFIGS = ["vector", "bm25", "hybrid", "hybrid+rerank", "hybrid+rerank+rewrite"]
 METRIC_KEYS = ["recall@1", "recall@3", "recall@5", "recall@10", "mrr@10"]
 LAST_STATE_PATH = Path("logs/eval/last_state.json")
+STANDARD_TESTSET = "data/eval/retrieval_testset.jsonl"
 
 METRIC_DOC = """## 指标口径说明
 
@@ -66,6 +67,10 @@ def _snapshot(config: AppConfig) -> dict:
             "rewrite_prompt_sha": _file_sha_sha256(rewrite_task.system_prompt) if rewrite_task else None,
         },
     }
+
+
+def _testset_identity(testset_path: str) -> dict:
+    return {"path": testset_path, "sha": _file_sha(Path(testset_path))}
 
 
 def _file_sha_sha256(text: str) -> str:
@@ -183,6 +188,7 @@ def evaluate(config: AppConfig, testset_path: str, note: str | None = None) -> d
     testset = load_testset(testset_path)
 
     state = _snapshot(config)
+    state["testset"] = _testset_identity(testset_path)
     last = _load_last()
     changes = _diff_changes(last.get("state") if last else None, state)
 
@@ -243,7 +249,9 @@ def evaluate(config: AppConfig, testset_path: str, note: str | None = None) -> d
         json.dumps({"ts": ts, "testset": testset_path, "note": note, "changes": changes, "summary": summary}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    _save_last(ts, state, summary)
+    # 只有标准测试集的评测才更新基线，临时/迷你测试集不得覆盖
+    if _testset_identity(testset_path)["sha"] == _testset_identity(STANDARD_TESTSET)["sha"]:
+        _save_last(ts, state, summary)
 
     return {"summary": summary, "changes": changes, "jsonl": str(jsonl_path), "markdown": str(md_path)}
 
@@ -273,27 +281,37 @@ def _render_markdown(
         lines.append("| " + " | ".join([name] + [_fmt(k, m[k]) for k in METRIC_KEYS]) + " |")
 
     if last and last.get("summary"):
-        lines += [
-            "",
-            f"### 与上次评测对比（{last.get('ts', '?')}）",
-            "",
-            "仅列出发生变化的指标，其余持平：",
-            "",
-            "| 配置 | 指标 | 上次 | 本次 | 变化 |",
-            "|---|---|---|---|---|",
-        ]
-        has_delta = False
-        for name, m in summary.items():
-            lm = last["summary"].get(name, {})
-            for k in METRIC_KEYS:
-                if k in lm and abs(m[k] - lm[k]) > 1e-9:
-                    delta = m[k] - lm[k]
-                    sign = "+" if delta >= 0 else ""
-                    delta_str = f"{sign}{delta * 100:.1f}pp" if k.startswith("recall") else f"{sign}{delta:.3f}"
-                    lines.append(f"| {name} | {k} | {_fmt(k, lm[k])} | {_fmt(k, m[k])} | {delta_str} |")
-                    has_delta = True
-        if not has_delta:
-            lines.append("| — | — | — | — | 全部持平 |")
+        last_state = last.get("state", {})
+        same_testset = last_state.get("testset", {}).get("sha") == _testset_identity(testset_path)["sha"]
+        if not same_testset:
+            lines += [
+                "",
+                f"### 与上次评测对比（{last.get('ts', '?')}）",
+                "",
+                f"上次基线使用了不同测试集（{last_state.get('testset', {}).get('path', '?')}），指标不可比，跳过对比。",
+            ]
+        else:
+            lines += [
+                "",
+                f"### 与上次评测对比（{last.get('ts', '?')}）",
+                "",
+                "仅列出发生变化的指标，其余持平：",
+                "",
+                "| 配置 | 指标 | 上次 | 本次 | 变化 |",
+                "|---|---|---|---|---|",
+            ]
+            has_delta = False
+            for name, m in summary.items():
+                lm = last["summary"].get(name, {})
+                for k in METRIC_KEYS:
+                    if k in lm and abs(m[k] - lm[k]) > 1e-9:
+                        delta = m[k] - lm[k]
+                        sign = "+" if delta >= 0 else ""
+                        delta_str = f"{sign}{delta * 100:.1f}pp" if k.startswith("recall") else f"{sign}{delta:.3f}"
+                        lines.append(f"| {name} | {k} | {_fmt(k, lm[k])} | {_fmt(k, m[k])} | {delta_str} |")
+                        has_delta = True
+            if not has_delta:
+                lines.append("| — | — | — | — | 全部持平 |")
 
     lines += ["", METRIC_DOC, ""]
     return "\n".join(lines) + "\n"
