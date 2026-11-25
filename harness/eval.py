@@ -47,6 +47,7 @@ def _snapshot(config: AppConfig) -> dict:
         p = Path(config.retrieval.jieba_userdict)
         if p.exists():
             userdict_words = [line.strip() for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rewrite_task = config.tasks.get("rewrite")
     return {
         "corpus": corpus,
         "userdict": userdict_words,
@@ -62,8 +63,13 @@ def _snapshot(config: AppConfig) -> dict:
             "rrf_k": config.retrieval.rrf_k if config.retrieval else None,
             "rerank_enabled": config.retrieval.rerank.enabled if config.retrieval else None,
             "rewrite_enabled": config.retrieval.rewrite.enabled if config.retrieval else None,
+            "rewrite_prompt_sha": _file_sha_sha256(rewrite_task.system_prompt) if rewrite_task else None,
         },
     }
+
+
+def _file_sha_sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
 
 CONFIG_LABELS = [
@@ -74,6 +80,7 @@ CONFIG_LABELS = [
     ("rrf_k", "RRF 常数"),
     ("rerank_enabled", "rerank 开关"),
     ("rewrite_enabled", "改写开关"),
+    ("rewrite_prompt_sha", "改写提示词"),
 ]
 
 
