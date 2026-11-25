@@ -50,6 +50,11 @@ class Retriever:
         return self._reranker
 
     def search(self, query: str, top_k: int | None = None) -> list[tuple[float, dict]]:
+        hits, _ = self.search_with_query(query, top_k)
+        return hits
+
+    def search_with_query(self, query: str, top_k: int | None = None) -> tuple[list[tuple[float, dict]], str]:
+        """检索并返回 (hits, 实际送进检索的 query)。开启改写时 query 可能与原始问题不同。"""
         k = top_k or self.config.rag.top_k
         query = maybe_rewrite_query(self.config, query)
         rerank_cfg = self.retrieval.rerank if self.retrieval else None
@@ -70,4 +75,4 @@ class Retriever:
             hits = self._get_reranker().rerank(
                 query, [c for _, c in hits], usage_log=self.config.llm.usage_log
             )
-        return hits[:k]
+        return hits[:k], query

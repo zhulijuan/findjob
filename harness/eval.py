@@ -13,7 +13,7 @@ from .vectorstore import FaissStore
 
 KS = (1, 3, 5, 10)
 MRR_K = 10
-CONFIGS = ["vector", "bm25", "hybrid", "hybrid+rerank"]
+CONFIGS = ["vector", "bm25", "hybrid", "hybrid+rerank", "hybrid+rerank+rewrite"]
 METRIC_KEYS = ["recall@1", "recall@3", "recall@5", "recall@10", "mrr@10"]
 LAST_STATE_PATH = Path("logs/eval/last_state.json")
 
@@ -148,16 +148,21 @@ def load_testset(path: str) -> list[dict]:
 
 
 def _config_for(config: AppConfig, name: str) -> AppConfig:
+    """评测是受控实验：显式归零 rerank/rewrite，再按配置名打开，不受基础配置开关影响。"""
     cfg = config.model_copy(deep=True)
-    if name == "vector":
-        cfg.retrieval.mode = "vector"
-    elif name == "bm25":
-        cfg.retrieval.mode = "bm25"
-    elif name == "hybrid":
+    cfg.retrieval.rerank.enabled = False
+    cfg.retrieval.rewrite.enabled = False
+    if name == "hybrid":
         cfg.retrieval.mode = "hybrid"
     elif name == "hybrid+rerank":
         cfg.retrieval.mode = "hybrid"
         cfg.retrieval.rerank.enabled = True
+    elif name == "hybrid+rerank+rewrite":
+        cfg.retrieval.mode = "hybrid"
+        cfg.retrieval.rerank.enabled = True
+        cfg.retrieval.rewrite.enabled = True
+    else:
+        cfg.retrieval.mode = name  # vector / bm25
     return cfg
 
 
@@ -186,7 +191,7 @@ def evaluate(config: AppConfig, testset_path: str, note: str | None = None) -> d
         rr_sum = 0.0
         n_scored = 0
         for item in testset:
-            hits = retriever.search(item["question"], top_k=MRR_K)
+            hits, used_query = retriever.search_with_query(item["question"], top_k=MRR_K)
             hit_ids = [c["chunk_id"] for _, c in hits]
             gold = set(item.get("gold_chunk_ids") or [])
             record = {
@@ -194,6 +199,7 @@ def evaluate(config: AppConfig, testset_path: str, note: str | None = None) -> d
                 "id": item["id"],
                 "type": item["type"],
                 "question": item["question"],
+                "rewritten_query": used_query,
                 "hit_ids": hit_ids,
             }
             if gold:

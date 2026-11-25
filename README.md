@@ -64,8 +64,9 @@ cp .env.example .env
 .venv/bin/python main.py --rag "互联网贷款单户授信额度上限是多少？"  # 带引用来源的问答（hybrid 模式）
 .venv/bin/python main.py --rag "FPD30 怎么定义" --stream     # 流式输出
 
-# 5. 检索效果评测（4 配置对比，产出 recall/MRR 报告）
+# 5. 检索效果评测（5 配置受控对比，产出 recall/MRR 报告）
 .venv/bin/python main.py --eval                              # 默认测试集 data/eval/retrieval_testset.jsonl
+.venv/bin/python main.py --eval --note "本次改了什么"          # 变更备注写进报告，自动对比上次指标
 ```
 
 ## RAG 工作原理

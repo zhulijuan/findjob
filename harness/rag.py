@@ -54,7 +54,7 @@ def build_context(hits: list[tuple[float, dict]]) -> str:
 def answer_question(config: AppConfig, question: str, stream: bool = False):
     _check_rag_config(config)
     retriever = Retriever(config)
-    hits = retriever.search(question)
+    hits, used_query = retriever.search_with_query(question)
     if not hits:
         raise ValueError("检索结果为空：请先运行 --build-index 建立索引")
 
@@ -72,6 +72,6 @@ def answer_question(config: AppConfig, question: str, stream: bool = False):
         max_tokens=task.max_tokens if task.max_tokens is not None else config.llm.max_tokens,
         thinking=task.thinking,
         stream=stream,
-        meta={"task": "rag", "question": question},
+        meta={"task": "rag", "question": question, "rewritten_query": used_query},
     )
     return response, hits
