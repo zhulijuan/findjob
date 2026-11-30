@@ -2,7 +2,7 @@
 
 配置驱动的 LLM 任务执行框架（Python）。所有模型参数、Prompt 模板、任务定义均外置于配置文件，代码零业务参数——新增任务只改 YAML，不改代码。
 
-> 当前进度：W1 最小问答 demo ✅ → W2 RAG 信贷政策知识库 v1 ✅ → W3 混合检索 + 评测体系 ✅ → W4 产品化封装 → 后续按 [docs/harness-plan.md](docs/harness-plan.md) 路线图迭代（Agent → 归因评测体系）。
+> 当前进度：W1 ✅ → W2 RAG 知识库 v1 ✅ → W3 混合检索 + 评测体系 ✅ → W4 双路线 ✅（代码化：Streamlit/FastAPI/容器编排 ✅ ｜ 平台化：WeKnora Lite 部署完成 ✅）——**里程碑 1：项目 1 可演示** → W5 Agent（[docs/harness-plan.md](docs/harness-plan.md)）。
 
 ## 功能特性
 
@@ -14,7 +14,9 @@
 - **用量记录**：每次调用自动落盘 token 用量 / 耗时 / 任务名（`logs/usage.jsonl`），LLM 与 embedding 调用均记录
 - **环境变量覆盖**：`DEEPSEEK_MODEL`、`DEEPSEEK_BASE_URL` 等环境变量优先于配置文件，便于临时切换
 - **RAG 知识库**（W2）：中文条款感知分块 → BGE-M3 向量化 → FAISS 检索 → 带引用来源的问答
-- **混合检索 + 评测**（W3）：BM25+向量双路召回、RRF 融合、可选 reranker/查询改写；20 条标注测试集一键评测（recall@k / MRR），对比报告落盘
+- **混合检索 + 评测**（W3）：BM25+向量双路召回、RRF 融合、可选 reranker/查询改写；25 条标注测试集一键评测（recall@k / MRR），对比报告落盘
+- **服务化 + 界面**（W4）：FastAPI（/health /ask /rag，Pydantic 校验 + 错误映射）+ Streamlit 聊天界面（双模式 + 引用折叠面板）+ docker-compose 双容器
+- **双路线**（W4）：同一语料、同一模型、同一测试集，跑「自研 harness」与「腾讯 WeKnora Lite」两条路线，横评对比见 [docs/eval-w3-retrieval.md](docs/eval-w3-retrieval.md) 与 [docs/weknora-deploy.md](docs/weknora-deploy.md)
 
 ## 目录结构
 
@@ -36,9 +38,12 @@ findjob/
 │   ├── eval.py             # 检索评测 runner（recall@k / MRR 多配置对比）
 │   └── runner.py           # 任务运行器（模板渲染 + 消息构建）
 ├── main.py                 # 命令行入口
+├── api/                    # FastAPI 服务层（端点/校验/错误映射）
+├── ui/                     # Streamlit 界面（聊天 + 引用展示，零业务逻辑）
+├── tests/                  # pytest（TestClient + mock，不烧 token）
 ├── data/corpus/            # 语料：公开监管文件 + 合成文档（入库）
-├── docs/harness-plan.md    # 能力路线图与工程约束
-├── docs/w2-plan.md         # W2 详细计划
+├── docs/                   # 路线图、周计划、评测对比记录
+├── docker-compose.yml      # api + ui 双容器编排
 └── .env                    # 密钥（不入库，见 .env.example）
 ```
 
@@ -68,6 +73,30 @@ cp .env.example .env
 .venv/bin/python main.py --eval                              # 默认测试集 data/eval/retrieval_testset.jsonl
 .venv/bin/python main.py --eval --note "本次改了什么"          # 变更备注写进报告，自动对比上次指标
 ```
+
+## 界面与服务（W4）
+
+```
+浏览器 ──> Streamlit UI (ui/) ──HTTP──> FastAPI (api/) ──函数调用──> harness 纯库
+```
+
+- **全分层**：UI 只做展示，业务逻辑在 API 层，harness 保持纯库——各层可独立替换
+- **界面**：聊天式问答，双模式切换（自由问答 / 知识库问答），RAG 回答附可展开的引用来源列表
+- **容器化**：`.env` 经 env_file 注入不进镜像，data/config/logs volume 挂载；UI 容器不装 faiss/jieba（分层红利）
+
+启动方式二选一（先完成快速开始的第 1、2 步和 `--build-index`）：
+
+```bash
+# 方式一：本地直接启动
+.venv/bin/python -m uvicorn api.main:app --port 8000
+.venv/bin/python -m streamlit run ui/app.py        # 浏览器打开 http://localhost:8501
+
+# 方式二：docker compose 双容器（api 8000 / ui 8501）
+docker compose up --build
+# 国内加速构建：docker compose build --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+API 端点：`GET /health`、`POST /ask`（自由问答）、`POST /rag`（知识库问答，响应含 citations 引用列表）。
 
 ## RAG 工作原理
 
@@ -132,7 +161,7 @@ tasks:
 见 [docs/harness-plan.md](docs/harness-plan.md)：
 
 - ✅ W2：RAG 信贷政策知识库 v1（分块 / BGE-M3 / FAISS / 带引用问答）
-- ✅ W3：混合检索（BM25+向量 RRF 融合）、bge-reranker 精排、查询改写、20 条标注测试集评测（recall@k / MRR 对比记录）
-- W4：Streamlit/FastAPI 界面与服务化 → 项目 1 完整版可演示（里程碑 1）
+- ✅ W3：混合检索（BM25+向量 RRF 融合）、bge-reranker 精排、查询改写、标注测试集评测（recall@k / MRR 对比记录）
+- ✅ W4：FastAPI + Streamlit + docker-compose 产品化封装；双路线（自研 + WeKnora Lite 平台化）——**里程碑 1：项目 1 可演示**
 - W5–W7：Agent 工具注册、结构化输出、规则+模型双引擎
 - W9–W11：指标异常归因 Agent + 评测体系（批量跑批 / LLM-as-judge / 结果落盘）

@@ -1,0 +1,12 @@
+.venv/
+.git/
+.idea/
+tryai/
+logs/
+data/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+docs/
+tests/
