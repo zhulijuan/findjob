@@ -1,0 +1,31 @@
+tools:
+  search_policy:
+    description: 检索信贷政策条款与语料原文。适用于查监管规定原文、政策条款细节、产品说明、口径定义、流程说明等需要引用原文依据的问题。
+    function: agent.tools_impl.search_policy
+    parameters:
+      query:
+        type: string
+        description: 检索关键词或问题
+      top_k:
+        type: integer
+        description: 返回条数，默认 3
+        default: 3
+    required: [query]
+
+  lookup_rule:
+    description: 查询结构化的信贷规则速查表（额度上限、利率区间、测算公式、监控阈值、准入红线等具体数值与口径）。需要具体数值或规则口径时优先用本工具。
+    function: agent.tools_impl.lookup_rule
+    parameters:
+      rule_name:
+        type: string
+        description: 规则名
+        enum:
+          - consumer_credit_limit
+          - interest_rate_range
+          - sme_loan_quota_formula
+          - sme_credit_rate_range
+          - fpd30_threshold
+          - income_debt_ratio
+          - overdue_admission
+          - quota_freeze_triggers
+    required: [rule_name]
