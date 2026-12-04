@@ -27,6 +27,7 @@ class AgentResult:
     steps: list[AgentStep] = field(default_factory=list)
     iterations: int = 0
     question: str = ""
+    hit_max: bool = False
 
 
 def run_agent(
@@ -77,7 +78,9 @@ def run_agent(
                 {"role": "tool", "tool_call_id": tool_call.id, "content": result.content}
             )
 
-    return AgentResult(final_text=MAX_ITERATIONS_SENTINEL, steps=steps, iterations=agent_cfg.max_iterations, question=question)
+    return AgentResult(
+        final_text=MAX_ITERATIONS_SENTINEL, steps=steps, iterations=agent_cfg.max_iterations, question=question, hit_max=True
+    )
 
 
 @dataclass

@@ -101,7 +101,15 @@ def test_max_iterations_guard():
 
     assert result.final_text == "已达到工具调用上限"
     assert result.iterations == 2
+    assert result.hit_max is True
     assert len(calls) == 2
+
+
+def test_normal_completion_not_hit_max():
+    config = make_config()
+    client, _ = make_fake_client([text_response("答案")])
+    result = run_agent(config, "问题", registry=make_registry(), client=client)
+    assert result.hit_max is False
 
 
 def test_tools_and_meta_passed_to_llm():

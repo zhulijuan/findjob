@@ -1,6 +1,6 @@
 tools:
   search_policy:
-    description: 检索信贷政策条款与语料原文。适用于查监管规定原文、政策条款细节、产品说明、口径定义、流程说明等需要引用原文依据的问题。
+    description: 检索信贷政策条款与语料原文。适用于查监管规定原文、政策条款细节、产品说明、口径定义、流程说明等需要引用原文依据的问题。通常一次检索即可命中所需条款；检索结果已足够作答时立即停止调用，不要为凑细节反复检索。
     function: agent.tools_impl.search_policy
     parameters:
       query:
@@ -13,7 +13,7 @@ tools:
     required: [query]
 
   lookup_rule:
-    description: 查询结构化的信贷规则速查表（额度上限、利率区间、测算公式、监控阈值、准入红线等具体数值与口径）。需要具体数值或规则口径时优先用本工具。
+    description: 查询结构化的信贷规则速查表（额度上限、利率区间、测算公式、监控阈值、准入红线等具体数值与口径）。需要具体数值或规则口径时优先用本工具；速查表已含数值与来源标注，命中后无需再用 search_policy 复核原文。
     function: agent.tools_impl.lookup_rule
     parameters:
       rule_name:

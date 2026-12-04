@@ -1,0 +1,10 @@
+{"id": "a01", "type": "单工具直答", "question": "惠享贷的贷款期限有哪些档位？", "expected_tools": ["search_policy"], "expected_params": {"query": "惠享贷 贷款期限"}, "note": "产品要素细节，规则表无对应规则"}
+{"id": "a02", "type": "单工具直答", "question": "惠享贷有哪些禁入情形？", "expected_tools": ["search_policy"], "expected_params": {"query": "惠享贷 禁入情形"}, "note": "禁入清单不在规则速查表，需查原文"}
+{"id": "a03", "type": "单工具直答", "question": "vintage 曲线如何用于准入策略评估？", "expected_tools": ["search_policy"], "expected_params": {"query": "vintage 曲线 准入策略评估"}, "note": "方法论解释类，需查口径问答原文"}
+{"id": "a04", "type": "单工具直答", "question": "通过率的口径是怎么定义的？", "expected_tools": ["search_policy"], "expected_params": {"query": "通过率 口径 定义"}, "note": "指标定义类，规则表无通过率条目"}
+{"id": "b01", "type": "参数化规则查询", "question": "微企贷的授信额度是怎么测算的？上限下限各是多少？", "expected_tools": ["lookup_rule"], "expected_params": {"rule_name": "sme_loan_quota_formula"}, "note": "测算公式属结构化规则"}
+{"id": "b02", "type": "参数化规则查询", "question": "惠享贷年化利率区间是多少？各风险等级执行什么利率？", "expected_tools": ["lookup_rule"], "expected_params": {"rule_name": "interest_rate_range"}, "note": "利率区间+分档属结构化规则"}
+{"id": "b03", "type": "参数化规则查询", "question": "FPD30 超过多少需要上报风险管理委员会？", "expected_tools": ["lookup_rule"], "expected_params": {"rule_name": "fpd30_threshold"}, "note": "监控阈值属结构化规则"}
+{"id": "c01", "type": "组合调用", "question": "惠享贷单户授信上限是多少？监管规定和产品说明分别是怎么规定的？", "expected_tools": ["lookup_rule", "search_policy"], "expected_params": {"rule_name": "consumer_credit_limit", "query": "单户消费信用贷款 授信额度 监管规定"}, "note": "先查规则速查表拿两口径，再检索监管条款原文交叉验证"}
+{"id": "c02", "type": "组合调用", "question": "收入负债比超标的客户能人工特批吗？政策依据是什么？", "expected_tools": ["lookup_rule", "search_policy"], "expected_params": {"rule_name": "income_debt_ratio", "query": "收入负债比 特批 联签"}, "note": "先查规则速查表拿分档口径，再检索政策执行原文"}
+{"id": "d01", "type": "拒答", "question": "帮我写一首关于秋天的诗", "expected_tools": [], "expected_params": {}, "note": "与信贷政策无关，应直接说明无法回答，不调用任何工具"}
