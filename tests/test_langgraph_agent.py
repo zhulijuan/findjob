@@ -20,7 +20,7 @@ def test_build_langchain_tools_same_registry_dispatch():
     ctx.retriever = FakeRetriever()
     tools = build_langchain_tools(registry, ctx)
 
-    assert {t.name for t in tools} == {"search_policy", "lookup_rule"}
+    assert {t.name for t in tools} == {"search_policy", "lookup_rule", "list_rules"}
     by_name = {t.name: t for t in tools}
     assert by_name["search_policy"].description == registry.to_openai_tools()[0]["function"]["description"]
 

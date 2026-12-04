@@ -34,16 +34,15 @@ def test_load_yaml_and_convert_openai_schema():
     registry = load_registry()
     tools = registry.to_openai_tools()
 
-    assert isinstance(tools, list) and len(tools) == 2
     names = {t["function"]["name"] for t in tools}
-    assert names == {"search_policy", "lookup_rule"}
+    assert names == {"search_policy", "lookup_rule", "list_rules"}
     for t in tools:
         fn = t["function"]
         assert t["type"] == "function"
         assert fn["description"].strip()
         params = fn["parameters"]
         assert params["type"] == "object"
-        assert params["properties"] and isinstance(params["properties"], dict)
+        assert isinstance(params["properties"], dict)
 
 
 def test_openai_schema_required_and_types():
@@ -130,3 +129,10 @@ def test_execute_search_policy_top_k_override():
     ctx.retriever = fake
     registry.execute("search_policy", {"query": "额度", "top_k": 5}, ctx)
     assert fake.calls[0]["top_k"] == 5
+
+
+def test_list_rules_returns_rule_catalog_without_params():
+    registry = load_registry()
+    raw = registry.execute("list_rules", {}, make_ctx())
+    result = json.loads(raw)
+    assert set(result["rules"]) == set(registry.list_rule_names())

@@ -29,3 +29,9 @@ tools:
           - overdue_admission
           - quota_freeze_triggers
     required: [rule_name]
+
+  list_rules:
+    description: 列出 lookup_rule 当前可用的全部规则名清单。仅在不确定该给 lookup_rule 传哪个 rule_name 时使用，先看清单再精确调用，不要凭空猜测规则名。
+    function: agent.tools_impl.list_rules
+    parameters: {}
+    required: []

@@ -35,5 +35,10 @@ def lookup_rule(ctx: ToolContext, rule_name: str) -> dict:
     return {"rule_name": rule_name, **rules[rule_name]}
 
 
+def list_rules(ctx: ToolContext) -> dict:
+    """列出全部可用规则名，供 Agent 在不确定规则名时先查清单。"""
+    return {"rules": list(yaml_rules(ctx.rules_path))}
+
+
 def yaml_rules(rules_path: str) -> dict[str, Any]:
     return (yaml.safe_load(Path(rules_path).read_text(encoding="utf-8")) or {}).get("rules", {})

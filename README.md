@@ -2,7 +2,7 @@
 
 配置驱动的 LLM 任务执行框架（Python）。所有模型参数、Prompt 模板、任务定义均外置于配置文件，代码零业务参数——新增任务只改 YAML，不改代码。
 
-> 当前进度：W1 ✅ → W2 RAG 知识库 v1 ✅ → W3 混合检索 + 评测体系 ✅ → W4 双路线 ✅（代码化：Streamlit/FastAPI/容器编排 ✅ ｜ 平台化：WeKnora Lite 部署完成 ✅）——**里程碑 1：项目 1 可演示** → W5 Agent（[docs/harness-plan.md](docs/harness-plan.md)）。
+> 当前进度：W1 ✅ → W2 RAG 知识库 v1 ✅ → W3 混合检索 + 评测体系 ✅ → W4 双路线 ✅（代码化：Streamlit/FastAPI/容器编排 ✅ ｜ 平台化：WeKnora Lite 部署完成 ✅）——**里程碑 1：项目 1 可演示** → W5 Agent 工具调用 ✅（自研 loop + LangGraph 双路线）→ W6 结构化输出（[docs/harness-plan.md](docs/harness-plan.md)）。
 
 ## 功能特性
 
@@ -17,12 +17,15 @@
 - **混合检索 + 评测**（W3）：BM25+向量双路召回、RRF 融合、可选 reranker/查询改写；25 条标注测试集一键评测（recall@k / MRR），对比报告落盘
 - **服务化 + 界面**（W4）：FastAPI（/health /ask /rag，Pydantic 校验 + 错误映射）+ Streamlit 聊天界面（双模式 + 引用折叠面板）+ docker-compose 双容器
 - **双路线**（W4）：同一语料、同一模型、同一测试集，跑「自研 harness」与「腾讯 WeKnora Lite」两条路线，横评对比见 [docs/eval-w3-retrieval.md](docs/eval-w3-retrieval.md) 与 [docs/weknora-deploy.md](docs/weknora-deploy.md)
+- **Agent 工具调用**（W5）：function calling 多轮循环 + 工具注册（`config/tools.yaml` 声明即注册，新增工具不改 Agent 代码）；自研 loop 与 LangGraph 双路线共用同一工具实现与标注集，工具选择准确率自动评测；工具选择迭代实录（纯配置迭代 40%→80%）见 [docs/w5-agent.md](docs/w5-agent.md)
 
 ## 目录结构
 
 ```
 findjob/
-├── config/config.yaml      # 全部可配置项：provider、模型参数、任务与 Prompt 模板、RAG 参数
+├── config/config.yaml      # 全部可配置项：provider、模型参数、任务与 Prompt 模板、RAG/Agent 参数
+├── config/tools.yaml       # Agent 工具注册（W5）：声明 + JSON Schema 参数，新增工具零代码改动
+├── config/rules.yaml       # 结构化规则速查表（W5）：额度/利率/阈值等口径，来源标注到文档+条款
 ├── harness/
 │   ├── config.py           # 配置加载（YAML + 环境变量覆盖）+ pydantic 校验
 │   ├── llm.py              # LLM 客户端（含用量日志，普通/流式均记录）
@@ -37,7 +40,13 @@ findjob/
 │   ├── rag.py              # 建索引 + context 拼装 + RAG 问答
 │   ├── eval.py             # 检索评测 runner（recall@k / MRR 多配置对比）
 │   └── runner.py           # 任务运行器（模板渲染 + 消息构建）
+├── agent/                  # W5 Agent（自研路线）
+│   ├── registry.py         # 工具注册：YAML→OpenAI schema 转换、参数校验、按名分发，错误 JSON 化供 Agent 自纠
+│   ├── tools_impl.py       # 工具实现：search_policy（复用 Retriever）/ lookup_rule（规则速查）
+│   └── loop.py             # function calling 多轮循环（max_iterations 兜底 + hit_max 诊断）
+├── langgraph_agent/        # W5 Agent（LangGraph 对照）：同一 tools.yaml、同一 registry 分发
 ├── main.py                 # 命令行入口
+├── scripts/eval_agent.py   # Agent 工具选择准确率评测（首工具/序列双指标，双路线）
 ├── api/                    # FastAPI 服务层（端点/校验/错误映射）
 ├── ui/                     # Streamlit 界面（聊天 + 引用展示，零业务逻辑）
 ├── tests/                  # pytest（TestClient + mock，不烧 token）
@@ -72,7 +81,23 @@ cp .env.example .env
 # 5. 检索效果评测（5 配置受控对比，产出 recall/MRR 报告）
 .venv/bin/python main.py --eval                              # 默认测试集 data/eval/retrieval_testset.jsonl
 .venv/bin/python main.py --eval --note "本次改了什么"          # 变更备注写进报告，自动对比上次指标
+
+# 6. Agent 工具调用问答（W5）
+.venv/bin/python main.py --agent "微企贷的授信额度怎么测算？"                # 自研 loop（默认）
+.venv/bin/python main.py --agent "同一问题" --route langgraph              # LangGraph 对照路线
+.venv/bin/python scripts/eval_agent.py                                    # 工具选择准确率：双路线 × 10 条标注集
 ```
+
+Agent 数据流：
+
+```
+问题 ──> Agent loop（function calling）
+          ├── LLM 看问题+工具描述 → 决定调用 search_policy / lookup_rule 及参数
+          ├── registry 校验参数 → 分发执行 → 结果 role=tool 回填
+          └── LLM 看工具结果 → 继续调工具或输出最终答案（max_iterations 兜底）
+```
+
+工具描述即提示词：模型选工具全靠 description，写含糊就选错/超调——用标注集驱动描述迭代（实录见 [docs/w5-agent.md](docs/w5-agent.md)）。
 
 ## 界面与服务（W4）
 
@@ -163,5 +188,6 @@ tasks:
 - ✅ W2：RAG 信贷政策知识库 v1（分块 / BGE-M3 / FAISS / 带引用问答）
 - ✅ W3：混合检索（BM25+向量 RRF 融合）、bge-reranker 精排、查询改写、标注测试集评测（recall@k / MRR 对比记录）
 - ✅ W4：FastAPI + Streamlit + docker-compose 产品化封装；双路线（自研 + WeKnora Lite 平台化）——**里程碑 1：项目 1 可演示**
-- W5–W7：Agent 工具注册、结构化输出、规则+模型双引擎
+- ✅ W5：Agent 工具调用（自研 function calling loop + LangGraph 对照，tools.yaml 声明式注册，10 条标注集双指标评测）
+- W6–W7：结构化输出、规则+模型双引擎
 - W9–W11：指标异常归因 Agent + 评测体系（批量跑批 / LLM-as-judge / 结果落盘）
