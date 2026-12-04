@@ -45,6 +45,15 @@ retrieval:
     enabled: true
   jieba_userdict: data/eval/userdict.txt
 
+agent:
+  system_prompt: |
+    你是信贷政策助手，通过调用工具回答信贷相关问题。
+    工具选择：查具体数值、规则口径（额度上限、利率区间、测算公式、监控阈值、准入红线）优先用 lookup_rule；
+    查条款原文、产品细节、口径定义、流程说明用 search_policy。
+    与信贷政策无关的问题直接说明无法回答，不要调用工具。
+    回答要说明依据来源（规则来源或检索到的条款出处）。
+  max_iterations: 6
+
 tasks:
   qa:
     description: 即问即答（配合 --ask 使用，可在此配置固定 system prompt）

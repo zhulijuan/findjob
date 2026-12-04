@@ -74,6 +74,13 @@ class RewriteConfig(BaseModel):
     enabled: bool = False
 
 
+class AgentConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    system_prompt: str = ""
+    max_iterations: int = Field(default=6, gt=0)
+
+
 class RetrievalConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -93,6 +100,7 @@ class AppConfig(BaseModel):
     vectorstore: Optional[VectorStoreConfig] = None
     rag: Optional[RagConfig] = None
     retrieval: Optional[RetrievalConfig] = None
+    agent: Optional[AgentConfig] = None
 
     def list_tasks(self) -> str:
         lines = []
